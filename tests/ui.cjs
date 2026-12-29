@@ -18,7 +18,7 @@ async function scenario(browser, width, height, colorScheme, lang) {
       name: "Wireguard" + i, description, routes: i ? 4 : 910, domains: 609,
       lists: 3, peers: 1, endpoint: "vpn.example:1234", policyOk: true, isp: "ISP"
     }));
-    let saved = false, cancel = true;
+    let saved = false, cancel = true, localYaml = null, tokenSaved = false;
     window.__TAURI__ = { core: { invoke: async (cmd, { body }) => {
       if (body.lang !== document.documentElement.lang) throw Error("Language mismatch");
       const en = body.lang === "en";
@@ -33,7 +33,30 @@ async function scenario(browser, width, height, colorScheme, lang) {
       if (cmd === "routing_state") return { interfaces };
       if (cmd === "my_list") return { items: [] };
       if (cmd === "status") return { status: { handshake: body.interface === "Wireguard1" ? null : 12, rx: 4096, tx: 1024 } };
-      if (cmd === "my_presets") return [];
+      if (cmd === "my_presets") return {
+        source: "builtin", shared: [{ id: "openai", title: en ? "ChatGPT and Codex" : "ChatGPT и Codex", description: "", domains: ["chatgpt.com"], subnets: [] }],
+        local: localYaml ? [{ id: "custom", title: "Custom", description: "", domains: ["custom.example"], subnets: [] }] : [],
+      };
+      if (cmd === "services_refresh") {
+        if (!tokenSaved) throw Error("GitHub offline");
+        return { source: "cache", updated: 1700000000000, shared: [
+          { id: "test", title: "Example Service", domains: ["example.org"], subnets: [] }
+        ], local: [] };
+      }
+      if (cmd === "services_edit") {
+        if (body.yaml === "invalid") throw Error("YAML error");
+        if (body.yaml) localYaml = body.yaml;
+        return { yaml: localYaml };
+      }
+      if (cmd === "services_token") {
+        if (body.action === "save") tokenSaved = !!body.token;
+        if (body.action === "remove") tokenSaved = false;
+        return { saved: tokenSaved };
+      }
+      if (cmd === "preset_add") {
+        if (body.expected?.id !== "custom" || !localYaml) throw Error("Wrong service");
+        return { items: [{ ...body.expected, kind: "service", preset: "custom", interface: body.interface, label: "Custom", values: [] }] };
+      }
       if (cmd === "my_check") {
         if (body.interface !== "Wireguard1" || body.id !== "1") throw Error("Неверное правило");
         if (window.offline) throw Error(en ? "Router unavailable" : "Роутер недоступен");
@@ -100,6 +123,38 @@ async function scenario(browser, width, height, colorScheme, lang) {
   await page.getByText(en ? "No connection data" : "Нет данных о связи", { exact: true }).waitFor();
   await page.getByText(en ? "Add Website" : "Добавить сайт", { exact: true }).click();
   assert.equal(await field("iface").inputValue(), "Wireguard1");
+  await click('[data-tab="service"]');
+  await page.getByText(en ? "ChatGPT and Codex" : "ChatGPT и Codex", {exact:true}).waitFor();
+  assert.doesNotMatch(await page.locator("#feature").innerText(), /Alif|Алиф/i);
+  await field("sync").click();
+  await page.getByText("GitHub offline").waitFor();
+  assert.ok(await field("presets").isVisible());
+  await field("tokenSettings").click();
+  await field("token").fill("fixture");
+  await field("saveToken").click();
+  await field("removeToken").waitFor();
+  assert.equal(await field("token").inputValue(),"");
+  await field("sync").click();
+  await page.getByText("Example Service").waitFor();
+  assert.match(await field("source").innerText(),/GitHub/);
+  await field("removeToken").click();
+  await field("removeToken").waitFor({state:"hidden"});
+  await field("createService").click();
+  assert.equal(await page.locator(".main").evaluate(el => el.scrollTop),0);
+  assert.ok((await field("saveYaml").boundingBox()).y + 35 <= height);
+  await click(`#app [data-lang=${other}]`);
+  await click(`#app [data-lang=${lang}]`);
+  assert.match(await field("yaml").inputValue(), /services:\s+- id: my-service/);
+  await field("cancelYaml").click();
+  await field("openYaml").click();
+  await field("yaml").fill("invalid");
+  await field("saveYaml").click();
+  await page.getByText("YAML error").waitFor();
+  await field("yaml").fill("services:\n  - id: custom\n    name: Custom\n    domains: [custom.example]");
+  await field("saveYaml").click();
+  await field("localPresets").getByRole("button").click();
+  await page.locator(".my-row").getByText("Custom").waitFor();
+  await field("addRule").click();
   await field("addText").fill("example.org");
   await click(`#app [data-lang=${other}]`);
   await click(`#app [data-lang=${lang}]`);

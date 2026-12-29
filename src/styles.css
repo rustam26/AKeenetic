@@ -379,3 +379,18 @@ button:disabled .spinner { opacity: 1; }
 #login .language { position: absolute; right: 16px; top: 9px; z-index: 6; }
 .sidebar .language { margin: auto 8px 10px; }
 .sidebar .side-links { margin-top: 0; }
+
+.catalog-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.catalog-line h3 { margin: 0; }
+.local-services { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+[data-pane="service"] .org-row > div { overflow-wrap: anywhere; }
+[data-pane="service"] details { margin-top: 5px; }
+[data-r="yaml"] { min-height: 180px; height: 31vh; tab-size: 2; }
+[data-r="removeToken"] { margin-top: 10px; color: var(--err); }
+
+[data-r="yamlEditor"] textarea { display: block; }
+[data-r="editor"]:has([data-pane="service"]:not([hidden]) [data-r="yamlEditor"]:not(.hidden)) > .hint { display: none; }
+@media (max-height: 630px) {
+  [data-r="yaml"] { min-height: 134px; height: 24vh; }
+  [data-r="yamlEditor"] p { margin: 6px 0; }
+}

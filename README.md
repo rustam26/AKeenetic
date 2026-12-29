@@ -57,6 +57,26 @@ Export a known good configuration first. Open **Routing → Configure Groups**, 
 
 If iplist returns a mixture of valid and invalid domains, review the skipped entries. Continuing requires confirmation and preserves existing domain lists for that update. IPv4 routes still follow the preview. Empty feeds, no valid domains or an invalid subnet stop the update. Removing at least half of the routes or domains requires separate confirmation.
 
+## Service catalogues
+
+Go to **My Rules → Add Rule → Services**. **Create** opens the local YAML editor with a sample entry. Replace the example addresses and choose **Validate and Save**. This updates only the catalogue on this Mac. Review the addresses, select the VPN and choose **Add** to apply a rule. The saved rule keeps its original addresses even if the catalogue changes later.
+
+```yaml
+services:
+  - id: my-service
+    name: { en: My service, ru: Мой сервис }
+    domains:
+      - example.org
+    subnets:
+      - 192.0.2.0/24
+```
+
+- Use a unique `id` of 1–64 ASCII letters, digits, hyphens or underscores. A local entry with the same ID replaces the entire shared entry. Use plain text or an `en` and `ru` pair for `name` and optional `description`. Include at least one domain, IPv4 address or canonical IPv4 subnet. The default route is not accepted.
+- **Open YAML** edits `~/Library/Application Support/AKeenetic/services.local.yaml`. **Reload file** picks up external edits. Set `services: []` to clear local entries. Invalid edits are rejected before saving.
+- **Update from GitHub** downloads [services.yaml](services.yaml) from the `main` branch of `rustam26/AKeenetic`. Only validated updates replace `services.cache.yaml`. Without a valid cache the app uses the bundled file. Each catalogue is limited to 512 KiB.
+- For a private repository, use **GitHub access** to save a fine-grained token limited to this repository with **Contents: Read-only**. It is stored separately in the macOS login keychain and sent only to the GitHub API on manual refresh. Remove it with **Remove Token**. Never paste a token into YAML. A public catalogue needs no token.
+
+
 ## Privacy and backups
 
 - **Backups** opens `~/Library/Application Support/AKeenetic/backups/`. Backups and exported profiles contain plain-text secrets. Never attach them to issues.

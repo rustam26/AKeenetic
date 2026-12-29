@@ -245,7 +245,7 @@ fn partial_plan_requires_explicit_confirmation_before_first_step() {
 fn english_errors_and_presets_are_scoped_to_the_request() {
     crate::locale::with_language("en", || {
         assert!(parse_conf("").err().unwrap().contains("Missing"));
-        assert!(my::presets()[0].title.contains("Alif"));
+        assert!(catalog::builtin().unwrap()[0].title == "ChatGPT and Codex");
     });
     assert!(parse_conf("").err().unwrap().contains("не хватает"));
 }
@@ -257,7 +257,9 @@ fn existing_service_labels_follow_the_requested_language() {
         label: "ChatGPT и Codex".into(),
         ..Default::default()
     };
-    let en = locale::with_language("en", || commands::rules::display_label(&rule));
+    let en = locale::with_language("en", || {
+        commands::rules::display_label(&rule, &catalog::builtin().unwrap())
+    });
     assert_eq!(en, "ChatGPT and Codex");
     assert_eq!(rule.label, "ChatGPT и Codex");
 }
@@ -270,4 +272,37 @@ fn english_downloads_report_errors_in_english() {
             .unwrap();
         assert!(message.contains("Missing"));
     });
+}
+
+#[test]
+fn built_in_catalog_contains_only_openai_and_keeps_retired_rules() {
+    let ids: Vec<_> = catalog::builtin()
+        .unwrap()
+        .into_iter()
+        .map(|p| p.id)
+        .collect();
+    assert_eq!(ids, ["openai"]);
+    let saved = my::Item {
+        preset: Some("alif".into()),
+        label: "Saved rule".into(),
+        ..Default::default()
+    };
+    assert_eq!(
+        commands::rules::display_label(&saved, &catalog::builtin().unwrap()),
+        "Saved rule"
+    );
+}
+
+#[test]
+fn local_override_is_not_renamed_as_bundled_service() {
+    let rule = my::Item {
+        preset: Some("openai".into()),
+        label: "Custom".into(),
+        domains: vec!["custom.example".into()],
+        ..Default::default()
+    };
+    assert_eq!(
+        commands::rules::display_label(&rule, &catalog::builtin().unwrap()),
+        "Custom"
+    );
 }

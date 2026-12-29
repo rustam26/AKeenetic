@@ -33,6 +33,7 @@ md-5 = "0.11.0"
 dirs = "7.0.0"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
 ureq = { version = "2", features = ["cookies"] }
+serde-saphyr = "3.2.0"
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

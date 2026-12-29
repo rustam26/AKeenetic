@@ -45,24 +45,6 @@ pub struct Preset {
     pub domains: Vec<String>,
 }
 
-pub fn presets() -> Vec<Preset> {
-    let v = |xs: &[&str]| xs.iter().map(|x| x.to_string()).collect::<Vec<_>>();
-    vec![Preset {
-        id: "alif".into(),
-        title: tr!("Алиф Банк (Таджикистан)", "Alif Bank (Tajikistan)").into(),
-        description: tr!("Приложение и сайт банка: сеть банка, облако с картами и счетами (api.mobi.alif.cloud), Alif Shop.", "Bank network, card and account services (api.mobi.alif.cloud), and Alif Shop.").into(),
-        subnets: v(&["193.33.130.0/23", "193.33.136.0/24", "193.33.137.0/24"]),
-        domains: v(&["alif.tj", "alifbank.tj", "alif.mobi", "alifpay.tj", "alif.cloud", "alifshop.tj"]),
-    }, Preset {
-        id: "openai".into(),
-        title: tr!("ChatGPT и Codex", "ChatGPT and Codex").into(),
-        description: tr!("Чат, вход в аккаунт, файлы и API OpenAI. Для маршрутизации по доменам устройство должно использовать DNS роутера.", "Chat, sign-in, files and the OpenAI API. Domain routing requires the router’s DNS.").into(),
-        subnets: vec![],
-        domains: v(&["chatgpt.com", "openai.com", "oaistatic.com", "oaiusercontent.com",
-                     "oaistatsig.com", "cdn.openaimerge.com", "challenges.cloudflare.com"]),
-    }]
-}
-
 /// Подсети записи (у домена — нет).
 fn item_routes(item: &Item) -> Vec<Net> {
     if item.kind == RuleKind::Domain {
@@ -492,7 +474,25 @@ mod tests {
     }
 
     fn alif() -> Item {
-        let p = presets().into_iter().find(|p| p.id == "alif").unwrap();
+        // Previously saved service, deliberately absent from the current catalogue.
+        let p = Preset {
+            id: "alif".into(),
+            title: "Legacy service".into(),
+            description: String::new(),
+            subnets: ["193.33.130.0/23", "193.33.136.0/24", "193.33.137.0/24"]
+                .map(String::from)
+                .to_vec(),
+            domains: [
+                "alif.tj",
+                "alifbank.tj",
+                "alif.mobi",
+                "alifpay.tj",
+                "alif.cloud",
+                "alifshop.tj",
+            ]
+            .map(String::from)
+            .to_vec(),
+        };
         Item {
             kind: RuleKind::Service,
             label: p.title.clone(),
@@ -556,7 +556,11 @@ mod tests {
 
     #[test]
     fn openai_uses_domain_routing_only() {
-        let p = presets().into_iter().find(|p| p.id == "openai").unwrap();
+        let p = crate::catalog::builtin()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.id == "openai")
+            .unwrap();
         let service = Item {
             kind: RuleKind::Service,
             values: p.subnets,
@@ -583,7 +587,7 @@ mod tests {
     }
 
     #[test]
-    fn preset_alif_has_cloud_api() {
+    fn legacy_alif_rule_keeps_cloud_api() {
         let a = alif();
         assert!(a.values.contains(&"193.33.137.0/24".to_string()));
         assert!(a.domains.contains(&"alif.cloud".to_string()));

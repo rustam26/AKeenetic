@@ -1,4 +1,4 @@
-import { t, count } from "../locale.js";
+import { t, count, locale } from "../locale.js";
 // Функция «Мои правила»: свои адреса, подсети, домены и сети компаний через VPN.
 import { icons, note, esc } from "../icons.js";
 
@@ -49,15 +49,50 @@ const TEMPLATE = () => `
 </section>
 
 <section class="panel" data-pane="service">
-  <h3>${t("servicePresets")} <span class="hint">${t("routeAServiceThroughThe")}</span></h3>
-  <div class="org-list" data-r="presets"><p class="hint" style="margin:0">${t("loading")}</p></div>
-  <div class="note" data-r="presetMsg"></div>
+  <div data-r="catalog">
+    <div class="catalog-line">
+      <h3>${t("sharedServices")}</h3>
+      <button class="secondary" data-r="sync">${icons.refresh}${t("refreshServices")}</button>
+    </div>
+    <div class="hint" data-r="source"></div>
+    <div class="note" data-r="presetMsg" role="status"></div>
+    <div class="org-list" data-r="presets"></div>
+    <div class="catalog-line local-services">
+      <h3>${t("localServices")}</h3>
+      <button class="secondary" data-r="createService">${icons.plus}${t("createService")}</button>
+    </div>
+    <div class="org-list" data-r="localPresets"></div>
+    <div class="row">
+      <button class="secondary" data-r="openYaml">${t("openYaml")}</button>
+      <button class="secondary" data-r="reloadYaml">${t("reloadYaml")}</button>
+      <button class="link" data-r="tokenSettings" aria-expanded="false">${t("tokenSettings")}</button>
+    </div>
+    <div data-r="tokenPanel" class="hidden">
+      <p class="hint">${t("tokenHelp")}</p>
+      <form class="inline-form" data-r="tokenForm" autocomplete="off">
+        <input data-r="token" type="password" autocomplete="off" aria-label="GitHub token" placeholder="github_pat_…" required>
+        <button data-r="saveToken">${t("saveToken")}</button>
+      </form>
+      <button class="link hidden" data-r="removeToken">${t("removeToken")}</button>
+      <div class="note" data-r="tokenMsg" role="status"></div>
+    </div>
+  </div>
+  <div class="hidden" data-r="yamlEditor">
+    <h3>${t("localFile")} · services.local.yaml</h3>
+    <p class="hint">${t("yamlHint")}</p>
+    <textarea data-r="yaml" aria-label="services.local.yaml" spellcheck="false" autocorrect="off" autocapitalize="off"></textarea>
+    <div class="note" data-r="yamlMsg" role="status"></div>
+    <div class="row">
+      <button class="secondary" data-r="cancelYaml">${t("cancel")}</button>
+      <button data-r="saveYaml">${t("saveYaml")}</button>
+    </div>
+  </div>
 </section>
 
 <section class="panel" data-pane="company">
   <h3>${t("findACompany")} <span class="hint">${t("searchRipe")}</span></h3>
   <form class="inline-form" data-r="findForm">
-    <input data-r="findText" aria-label="${t("company")}" placeholder="${t("forExampleAlif")}" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <input data-r="findText" aria-label="${t("company")}" placeholder="${t("companyExample")}" autocapitalize="off" autocorrect="off" spellcheck="false">
     <button type="submit" class="secondary" data-r="findBtn">${t("find")}</button>
   </form>
   <div class="org-list" data-r="orgs"></div>
@@ -70,7 +105,7 @@ const TEMPLATE = () => `
 function mount(root, ctx, action) {
   root.innerHTML = TEMPLATE();
   const r = name => root.querySelector(`[data-r="${name}"]`);
-  let disposed = false, store = { items: [] }, orgs = [], pending = null, presets = [];
+  let disposed = false, store = { items: [] }, orgs = [], pending = null, presets = null;
   let confirmId = null, deletingId = null; // удаление: какая строка ждёт подтверждения и какая удаляется
   let checked = null;
 
@@ -87,12 +122,14 @@ function mount(root, ctx, action) {
   };
 
   function showPane(name) {
+    r("token").value = "";
     for (const pane of root.querySelectorAll("[data-pane]")) pane.hidden = pane.dataset.pane !== name;
     for (const btn of root.querySelectorAll("[data-tab]")) btn.setAttribute("aria-pressed", String(btn.dataset.tab === name));
     if (name === "address") r("addText").focus();
     if (name === "company") r("findText").focus();
   }
   function editor(open) {
+    r("token").value = "";
     if (open) { checked = null; confirmId = null; renderList(); }
     r("editor").classList.toggle("hidden", !open);
     r("saved").classList.toggle("hidden", open);
@@ -194,23 +231,116 @@ function mount(root, ctx, action) {
   // ---------- готовые сервисы ----------
   function renderPresets() {
     const have = new Set(store.items.filter(i => i.interface === r("iface").value && i.preset).map(i => i.preset));
-    r("presets").innerHTML = presets.map((p, idx) => `
-      <div class="org-row"><div><b>${esc(p.title)}</b>
-        <span class="hint">${esc(p.description)}</span>
-        <span class="hint">${serviceCounts(p.subnets, p.domains)}: ${esc(p.domains.join(", "))}</span></div>
-        ${have.has(p.id) ? `<span class="hint">${t("alreadyAdded")}</span>` : `<button type="button" data-preset="${idx}">${t("add")}</button>`}</div>`).join("");
-    for (const b of r("presets").querySelectorAll("[data-preset]")) b.onclick = () => addPreset(presets[Number(b.dataset.preset)], b);
+    const list = (name, items, empty) => {
+      const el = r(name);
+      el.innerHTML = items.map((p, idx) => `
+        <div class="org-row"><div><b>${esc(p.title)}</b>
+          <span class="hint">${esc(p.description)}</span>
+          <details><summary>${serviceCounts(p.subnets, p.domains)}</summary>
+            <span class="hint selectable">${esc([...p.domains, ...p.subnets].join(", "))}</span>
+          </details></div>
+          ${have.has(p.id) ? `<span class="hint">${t("alreadyAdded")}</span>` : `<button type="button" data-preset="${idx}">${t("add")}</button>`}</div>`).join("");
+      if (!items.length && presets) el.innerHTML = `<span class="hint">${t(empty)}</span>`;
+      for (const b of el.querySelectorAll("[data-preset]")) b.onclick = () => addPreset(items[Number(b.dataset.preset)], b);
+    };
+    list("presets", presets?.shared || [], "allOverridden");
+    list("localPresets", presets?.local || [], "noLocalServices");
+    r("source").textContent = !presets ? "" : presets.source === "cache"
+      ? t("cacheSource") + (presets.updated ? " · " + new Date(presets.updated).toLocaleString(locale()) : "")
+      : t("builtInSource");
   }
 
-  async function loadPresets() {
-    try { presets = await ctx.api("my_presets"); if (!disposed) renderPresets(); }
-    catch (e) { if (!disposed) note(r("presetMsg"), e.message, "err"); }
+  let revision = 0;
+  async function loadPresets(button, sync = false, message = "") {
+    const version = ++revision;
+    try {
+      const fetchList = () => ctx.api(sync ? "services_refresh" : "my_presets");
+      const result = await (button ? ctx.task(button, t("loading"), fetchList) : fetchList());
+      if (disposed || revision !== version) return;
+      presets = result;
+      note(r("presetMsg"), result.warning || message, result.warning ? "warn" : "ok");
+    } catch (e) {
+      if (disposed || revision !== version) return;
+      if (!sync) presets = null;
+      note(r("presetMsg"), e.message, "err");
+    }
+    renderPresets();
   }
+  r("sync").onclick = () => loadPresets(r("sync"), true, t("catalogUpdated"));
+  r("reloadYaml").onclick = () => loadPresets(r("reloadYaml"), false, t("reloadSuccess"));
+
+  const example = `  - id: my-service
+    name: { en: My service, ru: Мой сервис }
+    domains:
+      - example.org
+    subnets:
+      - 192.0.2.0/24`;
+  let previous = null;
+  function yamlEditor(open) {
+    r("yamlEditor").classList.toggle("hidden", !open);
+    r("catalog").classList.toggle("hidden", open);
+    note(r("yamlMsg"));
+    root.closest(".main").scrollTop = 0;
+    if (open) r("yaml").focus({ preventScroll: true });
+  }
+  async function openYaml(create) {
+    try {
+      const btn = r(create ? "createService" : "openYaml");
+      const file = await ctx.task(btn, t("loading"), () => ctx.api("services_edit"));
+      if (disposed) return;
+      previous = file.yaml;
+      let value = previous ?? "services: []\n";
+      if (create) {
+        if (/^\s*services:\s*\[\s*\]\s*$/.test(value)) value = "services:\n";
+        value = value.trimEnd() + "\n" + example + "\n";
+      }
+      r("yaml").value = value;
+      yamlEditor(true);
+      if (create) {
+        const start = value.lastIndexOf("my-service");
+        r("yaml").setSelectionRange(start, start + "my-service".length);
+        r("yaml").scrollTop = r("yaml").scrollHeight;
+      }
+    } catch (e) { note(r("presetMsg"), e.message, "err"); }
+  }
+  r("openYaml").onclick = () => openYaml(false);
+  r("createService").onclick = () => openYaml(true);
+  r("cancelYaml").onclick = () => yamlEditor(false);
+  r("saveYaml").onclick = async () => {
+    try {
+      await ctx.task(r("saveYaml"), t("saving"), () => ctx.api("services_edit", { yaml: r("yaml").value, previous }));
+      yamlEditor(false);
+      await loadPresets(null, false, t("localSaved"));
+    } catch (e) { note(r("yamlMsg"), e.message, "err"); }
+  };
+
+  async function tokenAction(action, button) {
+    const body = { action };
+    if (action === "save") body.token = r("token").value.trim();
+    r("token").value = "";
+    note(r("tokenMsg"));
+    try {
+      const { saved } = await ctx.task(button, t("loading"), () => ctx.api("services_token", body));
+      r("removeToken").classList.toggle("hidden", !saved);
+      if (action !== "status") note(r("tokenMsg"), t(saved ? "tokenSaved" : "tokenRemoved"), "ok");
+    } catch (e) { note(r("tokenMsg"), e.message, "err"); }
+  }
+  r("tokenSettings").onclick = () => {
+    const closed = r("tokenPanel").classList.toggle("hidden");
+    r("tokenSettings").setAttribute("aria-expanded", String(!closed));
+    r("token").value = "";
+    if (!closed) {
+      r("tokenPanel").scrollIntoView({ block: "nearest" });
+      tokenAction("status", r("tokenSettings"));
+    }
+  };
+  r("tokenForm").onsubmit = e => { e.preventDefault(); tokenAction("save", r("saveToken")); };
+  r("removeToken").onclick = () => tokenAction("remove", r("removeToken"));
 
   async function addPreset(p, btn) {
     note(r("presetMsg"));
     try {
-      store = await ctx.task(btn, t("adding"), () => ctx.api("preset_add", { interface: r("iface").value, id: p.id }));
+      store = await ctx.task(btn, t("adding"), () => ctx.api("preset_add", { interface: r("iface").value, id: p.id, expected: p }));
       if (!disposed) addedRule(t("added01", p.title, serviceCounts(p.subnets, p.domains)));
     } catch (e) { if (!disposed) note(r("presetMsg"), e.message, "err"); }
     finally { if (!disposed) { renderList(); renderPresets(); } }
@@ -288,9 +418,15 @@ function mount(root, ctx, action) {
 
   load();
   loadPresets();
+  if (action?.yaml !== undefined) {
+    previous = action.previous;
+    r("yaml").value = action.yaml;
+    yamlEditor(true);
+  }
   const cleanup = () => { disposed = true; };
   cleanup.draft = () => ({
     tab: !r("editor").classList.contains("hidden") && root.querySelector('[data-tab][aria-pressed=true]')?.dataset.tab,
+    yaml: r("yamlEditor").classList.contains("hidden") ? undefined : r("yaml").value, previous,
     address: r("addText").value, company: r("findText").value,
   });
   return cleanup;

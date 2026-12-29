@@ -35,6 +35,8 @@ dist-ssr
 running-config-*.txt
 keenetic-backups/
 my.json
+services.local.yaml
+services.cache.yaml
 .env
 .env.*
 

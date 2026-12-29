@@ -1,18 +1,37 @@
 use crate::{Router, State, backup_dir, router, text, wireguard_names, write_backup};
 use crate::{my, ripe, routing};
 use serde_json::{Value, json};
-pub(crate) fn display_label(item: &my::Item) -> String {
-    item.preset
-        .as_ref()
-        .and_then(|id| my::presets().into_iter().find(|p| &p.id == id))
-        .map(|p| p.title)
+
+fn labels() -> Vec<my::Preset> {
+    // A broken catalogue must never prevent access to already applied rules.
+    match crate::catalog::load(&crate::catalog::dir()) {
+        Ok(c) => c.shared.into_iter().chain(c.local).collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
+pub(crate) fn display_label(item: &my::Item, presets: &[my::Preset]) -> String {
+    let Some(id) = &item.preset else {
+        return item.label.clone();
+    };
+    presets
+        .iter()
+        .find(|p| {
+            &p.id == id
+                && (item.domains.is_empty() && item.values.is_empty()
+                    || p.domains.len() == item.domains.len()
+                        && p.domains.iter().all(|d| item.domains.contains(d))
+                        && p.subnets == item.values)
+        })
+        .map(|p| p.title.clone())
         .unwrap_or_else(|| item.label.clone())
 }
 
 fn rule_list(mut store: my::Store) -> Value {
-    for item in &mut store.items {
-        if item.preset.is_some() {
-            item.label = display_label(item);
+    if store.items.iter().any(|item| item.preset.is_some()) {
+        let presets = labels();
+        for item in &mut store.items {
+            item.label = display_label(item, &presets);
         }
     }
     json!(store)
@@ -56,7 +75,7 @@ fn add_item(session: &mut State, ifname: &str, item: my::Item) -> Result<Value, 
         return Err(tr_fmt!(
             "«{}» уже есть в моих добавлениях.",
             "{} is already in My Rules.",
-            display_label(d)
+            display_label(d, &labels())
         ));
     }
     let config = router.running_config()?;
@@ -161,16 +180,14 @@ pub(crate) fn api_company_add(session: &mut State, body: Value) -> Result<Value,
 }
 
 pub(crate) fn api_my_presets(_body: Value) -> Result<Value, String> {
-    Ok(json!(my::presets()))
+    Ok(json!(crate::catalog::load(&crate::catalog::dir())?))
 }
 
 pub(crate) fn api_preset_add(session: &mut State, body: Value) -> Result<Value, String> {
     session.pending = None;
     let ifname = text(&body, "interface").to_string();
-    let p = my::presets()
-        .into_iter()
-        .find(|p| p.id == text(&body, "id"))
-        .ok_or(tr!("Нет такого готового сервиса.", "Unknown preset."))?;
+    let p = crate::catalog::load(&crate::catalog::dir())?
+        .reviewed(text(&body, "id"), &body["expected"])?;
     add_item(
         session,
         &ifname,

@@ -1,0 +1,16 @@
+services:
+  - id: openai
+    name:
+      en: ChatGPT and Codex
+      ru: ChatGPT и Codex
+    description:
+      en: Chat, sign-in, files and the OpenAI API. Domain routing requires the router’s DNS.
+      ru: Чат, вход, файлы и API OpenAI. Для маршрутизации по доменам нужен DNS роутера.
+    domains:
+      - chatgpt.com
+      - openai.com
+      - oaistatic.com
+      - oaiusercontent.com
+      - oaistatsig.com
+      - cdn.openaimerge.com
+      - challenges.cloudflare.com
