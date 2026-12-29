@@ -1,4 +1,4 @@
-name: macOS checks
+name: CI
 
 on:
   push:
@@ -20,9 +20,20 @@ jobs:
         with:
           node-version: 24
       - name: Set up Rust
+        id: rust
         run: |
           rustup toolchain install stable --profile minimal --component rustfmt,clippy
           rustup default stable
+          echo "version=$(rustc -V)" >> "$GITHUB_OUTPUT"
+      - name: Cache Rust dependencies
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            src-tauri/target/debug
+            src-tauri/target/release
+          key: macos-26-intel-${{ steps.rust.outputs.version }}-${{ hashFiles('src-tauri/Cargo.lock') }}
       - name: Install locked frontend tools
         run: npm ci
       - name: Check Rust
@@ -33,12 +44,44 @@ jobs:
           cargo test --locked
       - name: Test the interface in Chrome with simulated router responses
         run: npm test
-      - name: Check dependencies
-        run: |
-          npm audit
-          cargo install cargo-audit --locked --version 0.23.0
-          cargo audit --file src-tauri/Cargo.lock
       - name: Build and verify the macOS bundle
         run: |
           npm run tauri -- build --bundles app
           codesign --verify --deep --strict src-tauri/target/release/bundle/macos/AKeenetic.app
+
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AUDIT_VERSION: "0.23.0"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Audit npm dependencies
+        run: npm audit
+      - name: Cache cargo-audit
+        id: audit-cache
+        uses: actions/cache@v5
+        with:
+          path: ~/.cargo/bin/cargo-audit
+          key: cargo-audit-${{ runner.os }}-${{ runner.arch }}-${{ env.AUDIT_VERSION }}
+      - name: Install cargo-audit
+        if: steps.audit-cache.outputs.cache-hit != 'true'
+        run: cargo install cargo-audit --locked --version "$AUDIT_VERSION"
+      - name: Update RustSec database
+        run: |
+          for attempt in 1 2 3; do
+            if cargo audit update-db; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              sleep "$((attempt * 10))"
+            fi
+          done
+          exit 1
+      - name: Audit Rust dependencies
+        run: cargo audit --no-fetch --file src-tauri/Cargo.lock
