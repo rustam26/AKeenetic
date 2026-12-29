@@ -72,6 +72,9 @@ jobs:
       - name: Install cargo-audit
         if: steps.audit-cache.outputs.cache-hit != 'true'
         run: cargo install cargo-audit --locked --version "$AUDIT_VERSION"
+      # --no-fetch also disables index updates. Load every package in the lockfile first.
+      - name: Populate crates.io index for yanked version checks
+        run: cargo fetch --locked --manifest-path src-tauri/Cargo.toml
       - name: Update RustSec database
         run: |
           for attempt in 1 2 3; do
@@ -84,4 +87,12 @@ jobs:
           done
           exit 1
       - name: Audit Rust dependencies
-        run: cargo audit --no-fetch --file src-tauri/Cargo.lock
+        shell: bash
+        run: |
+          log="$RUNNER_TEMP/cargo-audit.log"
+          cargo audit --color never --no-fetch --file src-tauri/Cargo.lock 2>&1 | tee "$log"
+          # cargo-audit 0.23 can exit successfully even when the registry check failed.
+          if grep -Eq "couldn't (open crates.io index|update crates.io index|check if the package is yanked)" "$log"; then
+            echo "::error::The crates.io yanked version check was incomplete."
+            exit 1
+          fi
