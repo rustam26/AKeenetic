@@ -1,0 +1,49 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Router data and credentials
+*.conf
+*.vpn
+*.key
+*.pem
+*.p12
+*.pfx
+*.mobileprovision
+*.provisionprofile
+running-config-*.txt
+keenetic-backups/
+my.json
+.env
+.env.*
+
+# Local artifacts
+*.dmg
+*.app
+*.pkg
+/work/
+/.superpowers/
+
+# Local design notes and implementation history
+/docs/superpowers/

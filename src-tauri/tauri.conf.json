@@ -1,0 +1,67 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AKeenetic",
+  "version": "0.5.0",
+  "identifier": "com.akeenetic.desktop",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "title": "AKeenetic",
+        "width": 960,
+        "height": 720,
+        "minWidth": 760,
+        "minHeight": 560,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "category": "Utility",
+    "copyright": "",
+    "shortDescription": "Manage AmneziaWG connections and routing on Keenetic routers",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "signingIdentity": "-",
+      "dmg": {
+        "background": "icons/dmg-background.png",
+        "windowSize": {
+          "width": 660,
+          "height": 500
+        },
+        "appPosition": {
+          "x": 165,
+          "y": 150
+        },
+        "applicationFolderPosition": {
+          "x": 495,
+          "y": 150
+        }
+      },
+      "files": {
+        "Resources/ru.lproj/InfoPlist.strings": "ru.lproj/InfoPlist.strings",
+        "Resources/en.lproj/InfoPlist.strings": "en.lproj/InfoPlist.strings"
+      }
+    }
+  }
+}

@@ -1,0 +1,44 @@
+name: macOS checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Set up Rust
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - name: Install locked frontend tools
+        run: npm ci
+      - name: Check Rust
+        working-directory: src-tauri
+        run: |
+          cargo fmt --all --check
+          cargo clippy --locked --all-targets -- -D warnings
+          cargo test --locked
+      - name: Test the interface in Chrome with simulated router responses
+        run: npm test
+      - name: Check dependencies
+        run: |
+          npm audit
+          cargo install cargo-audit --locked --version 0.23.0
+          cargo audit --file src-tauri/Cargo.lock
+      - name: Build and verify the macOS bundle
+        run: |
+          npm run tauri -- build --bundles app
+          codesign --verify --deep --strict src-tauri/target/release/bundle/macos/AKeenetic.app

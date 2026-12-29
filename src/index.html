@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AKeenetic</title>
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+
+<!-- Вход в роутер -->
+<section id="login">
+  <div class="drag" data-tauri-drag-region></div>
+  <div class="language" role="group" aria-label="Language / Язык">
+      <button type="button" data-lang="ru" lang="ru" aria-label="Русский">RU</button>
+      <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+    </div>
+    <div class="login-box">
+    <img src="icon.png" alt="">
+    <h1>AKeenetic</h1>
+    <p><span data-copy="connectToYourKeeneticRouter"></span></p>
+    <form class="login-form" id="loginForm" autocomplete="on">
+      <div class="field"><label for="host"><span data-copy="routerAddress"></span></label>
+        <input id="host" value="192.168.1.1" autocapitalize="off" autocorrect="off" spellcheck="false">
+        <div id="httpWarning" class="hint"><span data-copy="httpIsUnencryptedForHttps"></span></div></div>
+      <div class="field"><label for="user"><span data-copy="username"></span></label>
+        <input id="user" value="admin" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      <button id="touchLogin" type="button" class="big hidden">
+        <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 0 1 18 0M4 16c.8-1.5 1-3 1-5a7 7 0 0 1 14 0c0 3 .5 5 1.5 6M6 19c1.3-2 2-5 2-8a4 4 0 0 1 8 0c0 4 .6 7 2 9M9 21c1.9-3 2-6 2-10a1 1 0 0 1 2 0c0 4 .4 8 2 11"/></svg>
+        <span data-copy="signInWithTouchId"></span>
+      </button>
+      <div class="field"><label for="pass"><span data-copy="password"></span></label>
+        <div class="pass"><input id="pass" type="password" autocomplete="current-password">
+          <button type="button" id="eye" aria-pressed="false"><span data-copy="show"></span></button></div></div>
+      <label id="touchOption" class="hidden"><input id="saveTouch" type="checkbox"><span data-copy="savePasswordForTouchId"></span></label>
+      <button class="big" id="loginBtn" type="submit"><span data-copy="signIn"></span></button>
+      <button class="link hidden" id="forgetTouch" type="button"><span data-copy="removeSavedPassword"></span></button>
+      <div id="forgetPrompt" class="hidden">
+        <p><span data-copy="removeThePasswordForThis"></span></p>
+        <button type="button" class="secondary" id="cancelForget"><span data-copy="cancel"></span></button>
+        <button type="button" class="danger" id="confirmForget"><span data-copy="remove"></span></button>
+      </div>
+      <div class="note" id="loginMsg" role="status"></div>
+    </form>
+    <p class="hint" id="loginHint"><span data-copy="enterTheRouterAdministratorPassword"></span></p>
+  </div>
+</section>
+
+<!-- Приложение после входа -->
+<section id="app" class="hidden">
+  <aside class="sidebar" id="sidebar">
+    <div class="drag" data-tauri-drag-region></div>
+    <div class="router-card" id="routerCard"></div>
+    <div class="note" id="cardMsg"></div>
+    <div class="side-label"><span data-copy="features"></span></div>
+    <nav id="nav"></nav>
+    <div class="language" role="group" aria-label="Language / Язык">
+      <button type="button" data-lang="ru" lang="ru" aria-label="Русский">RU</button>
+      <button type="button" data-lang="en" lang="en" aria-label="English">EN</button>
+    </div>
+    <div class="side-links">
+      <button type="button" id="openBackups" data-title="openTheConfigurationBackupsSaved"></button>
+      <button type="button" id="openHelp"></button>
+      <button type="button" id="logout"></button>
+    </div>
+  </aside>
+  <main class="main">
+    <div class="drag" data-tauri-drag-region></div>
+    <div class="content" id="feature"></div>
+  </main>
+</section>
+
+<!-- Help -->
+<div class="sheet hidden" id="help" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+  <div class="sheet-box">
+    <h2 id="helpTitle" data-copy="help"></h2>
+    <h3><span data-copy="beforeYouStart"></span></h3>
+    <ol class="guide">
+      <li><b><span data-copy="firmwareAndWireguard"></span></b>
+        <p><span data-copy="useKeeneticos52Or"></span>
+          <span class="path"><span data-copy="managementSystemSettingsComponentOptions"></span></span>.</p></li>
+      <li><b><span data-copy="localNetworkAccess"></span></b>
+        <p><span data-copy="allowLocalNetworkAccessWhen"></span> <span class="path"><span data-copy="systemSettingsPrivacySecurityLocal"></span></span>.</p></li>
+      <li><b><span data-copy="backups"></span></b>
+        <p><span data-copy="beforeMakingChangesTheApp"></span>
+          <span class="path">~/Library/Application Support/AKeenetic/backups</span> <span data-copy="backupsContainVpnKeysUse"></span></p></li>
+    </ol>
+    <div id="helpFeature"></div>
+    <div class="row"><button type="button" id="helpClose"><span data-copy="gotIt"></span></button></div>
+  </div>
+</div>
+
+</body>
+</html>
