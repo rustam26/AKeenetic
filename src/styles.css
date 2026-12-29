@@ -386,7 +386,6 @@ button:disabled .spinner { opacity: 1; }
 [data-pane="service"] .org-row > div { overflow-wrap: anywhere; }
 [data-pane="service"] details { margin-top: 5px; }
 [data-r="yaml"] { min-height: 180px; height: 31vh; tab-size: 2; }
-[data-r="removeToken"] { margin-top: 10px; color: var(--err); }
 
 [data-r="yamlEditor"] textarea { display: block; }
 [data-r="editor"]:has([data-pane="service"]:not([hidden]) [data-r="yamlEditor"]:not(.hidden)) > .hint { display: none; }

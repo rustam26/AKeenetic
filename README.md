@@ -5,7 +5,7 @@
 <p align="center">Manage AmneziaWG and choose which traffic uses your Keenetic router’s VPN from your Mac.</p>
 <p align="center"><strong>English</strong> · <a href="README.ru.md">Русский</a></p>
 <p align="center">
-  <img alt="Version v0.5" src="https://img.shields.io/badge/version-v0.5-2563eb">
+  <img alt="Version v0.6" src="https://img.shields.io/badge/version-v0.6-2563eb">
   <img alt="macOS 11+" src="https://img.shields.io/badge/macOS-11%2B-222222?logo=apple">
   <img alt="Apple Silicon and Intel" src="https://img.shields.io/badge/Apple_Silicon_%2B_Intel-334155">
   <img alt="Rust 2024" src="https://img.shields.io/badge/Rust-2024-b45309?logo=rust">
@@ -57,7 +57,9 @@ Export a known good configuration first. Open **Routing → Configure Groups**, 
 
 If iplist returns a mixture of valid and invalid domains, review the skipped entries. Continuing requires confirmation and preserves existing domain lists for that update. IPv4 routes still follow the preview. Empty feeds, no valid domains or an invalid subnet stop the update. Removing at least half of the routes or domains requires separate confirmation.
 
-## Service catalogues
+## Local services
+
+The service catalogue works offline. [services.yaml](services.yaml) ships with the app and includes ChatGPT and Codex. Your custom services stay on this Mac in a separate YAML file (up to 512 KiB).
 
 Go to **My Rules → Add Rule → Services**. **Create** opens the local YAML editor with a sample entry. Replace the example addresses and choose **Validate and Save**. This updates only the catalogue on this Mac. Review the addresses, select the VPN and choose **Add** to apply a rule. The saved rule keeps its original addresses even if the catalogue changes later.
 
@@ -71,10 +73,8 @@ services:
       - 192.0.2.0/24
 ```
 
-- Use a unique `id` of 1–64 ASCII letters, digits, hyphens or underscores. A local entry with the same ID replaces the entire shared entry. Use plain text or an `en` and `ru` pair for `name` and optional `description`. Include at least one domain, IPv4 address or canonical IPv4 subnet. The default route is not accepted.
+- Use a unique `id` of 1–64 ASCII letters, digits, hyphens or underscores. A local entry with the same ID replaces the entire built-in entry. Use plain text or an `en` and `ru` pair for `name` and optional `description`. Include at least one domain, IPv4 address or canonical IPv4 subnet. The default route is not accepted.
 - **Open YAML** edits `~/Library/Application Support/AKeenetic/services.local.yaml`. **Reload file** picks up external edits. Set `services: []` to clear local entries. Invalid edits are rejected before saving.
-- **Update from GitHub** downloads [services.yaml](services.yaml) from the `main` branch of `rustam26/AKeenetic`. Only validated updates replace `services.cache.yaml`. Without a valid cache the app uses the bundled file. Each catalogue is limited to 512 KiB.
-- For a private repository, use **GitHub access** to save a fine-grained token limited to this repository with **Contents: Read-only**. It is stored separately in the macOS login keychain and sent only to the GitHub API on manual refresh. Remove it with **Remove Token**. Never paste a token into YAML. A public catalogue needs no token.
 
 
 ## Privacy and backups

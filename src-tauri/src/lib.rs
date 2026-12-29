@@ -237,16 +237,8 @@ async fn company_search(body: Value) -> Result<Value, String> {
     blocking(api_company_search, body).await
 }
 #[tauri::command]
-async fn services_refresh(body: Value) -> Result<Value, String> {
-    blocking(catalog::refresh, body).await
-}
-#[tauri::command]
 async fn services_edit(body: Value) -> Result<Value, String> {
     blocking(catalog::edit, body).await
-}
-#[tauri::command]
-async fn services_token(body: Value) -> Result<Value, String> {
-    blocking(touch::catalog_token, body).await
 }
 #[tauri::command]
 async fn my_presets(body: Value) -> Result<Value, String> {
@@ -296,9 +288,7 @@ pub fn run() {
             my_restore,
             company_search,
             company_add,
-            services_refresh,
             services_edit,
-            services_token,
             my_presets,
             preset_add
         ])

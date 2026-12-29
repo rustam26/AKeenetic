@@ -136,28 +136,17 @@ pub fn builtin() -> Result<Vec<Preset>, String> {
 
 #[derive(Serialize)]
 pub struct Catalog {
-    source: &'static str,
-    updated: Option<u64>,
-    warning: Option<String>,
-    pub shared: Vec<Preset>,
+    pub bundled: Vec<Preset>,
     pub local: Vec<Preset>,
 }
 
-fn merge(mut shared: Vec<Preset>, local: Vec<Preset>) -> Catalog {
+fn merge(mut bundled: Vec<Preset>, local: Vec<Preset>) -> Catalog {
     let ids: HashSet<_> = local.iter().map(|p| &p.id).collect();
-    shared.retain(|p| !ids.contains(&p.id));
-    Catalog {
-        shared,
-        local,
-        source: "builtin",
-        updated: None,
-        warning: None,
-    }
+    bundled.retain(|p| !ids.contains(&p.id));
+    Catalog { bundled, local }
 }
 
-const CACHE: &str = "services.cache.yaml";
 const LOCAL_FILE: &str = "services.local.yaml";
-const URL: &str = "https://api.github.com/repos/rustam26/AKeenetic/contents/services.yaml?ref=main";
 
 pub fn dir() -> PathBuf {
     let mut dir = crate::my::path();
@@ -169,7 +158,7 @@ impl Catalog {
     pub fn reviewed(self, id: &str, expected: &Value) -> Result<Preset, String> {
         self.local
             .into_iter()
-            .chain(self.shared)
+            .chain(self.bundled)
             .find(|s| s.id == id && json!(s) == *expected)
             .ok_or_else(|| {
                 tr!(
@@ -201,53 +190,13 @@ fn read(path: &Path) -> Result<Option<String>, String> {
     }
 }
 
-fn shared_entries(text: &str) -> Result<Vec<Preset>, String> {
-    let items = parse(text)?;
-    if items.is_empty() {
-        return Err(tr!("Общий каталог пуст.", "The shared catalogue is empty.").into());
-    }
-    Ok(items)
-}
-
 pub fn load(dir: &Path) -> Result<Catalog, String> {
     let local = read(&dir.join(LOCAL_FILE))?
         .map(|text| parse(&text))
         .transpose()
         .map_err(|e| format!("{LOCAL_FILE}: {e}"))?
         .unwrap_or_default();
-    let path = dir.join(CACHE);
-    let cache = read(&path).and_then(|s| s.map(|yaml| shared_entries(&yaml)).transpose());
-    let catalog = match cache {
-        Ok(Some(services)) => {
-            let mut c = merge(services, local);
-            c.source = "cache";
-            c.updated = path
-                .metadata()
-                .and_then(|m| m.modified())
-                .ok()
-                .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
-                .map(|d| d.as_millis() as u64);
-            c
-        }
-        other => {
-            let mut c = merge(builtin()?, local);
-            c.warning = other.err().map(|_| {
-                tr!(
-                    "Кеш недоступен. Загружен встроенный каталог.",
-                    "Cache unavailable. Using bundled services."
-                )
-                .to_string()
-            });
-            c
-        }
-    };
-    Ok(catalog)
-}
-
-fn save_cache(dir: &Path, text: &str) -> Result<(), String> {
-    shared_entries(text)?;
-    backup::ensure_backup_dir(dir)?;
-    backup::write_private(&dir.join(CACHE), text.as_bytes()).map_err(|e| e.to_string())
+    Ok(merge(builtin()?, local))
 }
 
 fn save_local(dir: &Path, previous: Option<&str>, text: &str) -> Result<(), String> {
@@ -272,33 +221,6 @@ pub fn edit(body: Value) -> Result<Value, String> {
     Ok(json!({"yaml":read(&dir.join(LOCAL_FILE))?}))
 }
 
-pub fn refresh(_body: Value) -> Result<Value, String> {
-    let agent = ureq::AgentBuilder::new()
-        .redirects(0)
-        .timeout(std::time::Duration::from_secs(25))
-        .build();
-    let mut req = agent
-        .get(URL)
-        .set("User-Agent", "AKeenetic")
-        .set("Accept", "application/vnd.github.raw+json");
-    if crate::touch::exists(crate::touch::CATALOG_ACCOUNT)? {
-        let token = crate::touch::read(crate::touch::CATALOG_ACCOUNT)?;
-        crate::touch::validate_token(&token)?;
-        req = req.set("Authorization", &format!("Bearer {token}"));
-    }
-    let response = match req.call() {
-        Ok(response) if response.status() == 200 => response,
-        Err(ureq::Error::Status(401 | 403 | 404, _)) => return Err(tr!(
-            "GitHub не дал доступ к services.yaml. Проверьте файл в main и право токена Contents: Read.",
-            "Cannot access services.yaml on GitHub. Check the file on main and the token’s Contents: Read permission.").into()),
-        _ => return Err(tr!("Не удалось получить каталог с GitHub. Проверьте сеть.","Could not fetch the catalogue from GitHub. Check your connection.").into())
-    };
-    let text = read_limited(response.into_reader())?;
-    let dir = dir();
-    save_cache(&dir, &text)?;
-    Ok(json!(load(&dir)?))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -320,9 +242,9 @@ mod tests {
     }
 
     #[test]
-    fn local_overrides_shared_without_combining_addresses() {
+    fn local_overrides_bundled_without_combining_addresses() {
         let c = merge(builtin().unwrap(), parse(LOCAL).unwrap());
-        assert!(c.shared.is_empty());
+        assert!(c.bundled.is_empty());
         assert_eq!(c.local.len(), 2);
         assert_eq!(c.local[0].title, "Свой");
         assert_eq!(c.local[0].domains, ["example.org"]);
@@ -349,19 +271,16 @@ mod tests {
     }
 
     #[test]
-    fn offline_cache_and_local_edits() {
+    fn cached_download_is_ignored_and_local_edits_are_validated() {
         let dir = std::env::temp_dir().join(format!("ak-catalog-test-{}", std::process::id()));
-        let cache = dir.join(CACHE);
+        std::fs::create_dir_all(&dir).unwrap();
+        let cache = dir.join("services.cache.yaml");
+        std::fs::write(&cache, LOCAL).unwrap();
         let local = dir.join(LOCAL_FILE);
-        assert_eq!(load(&dir).unwrap().source, "builtin");
-        save_cache(&dir, LOCAL).unwrap();
-        assert!(save_cache(&dir, "services: []").is_err());
-        assert!(save_cache(&dir, "invalid yaml").is_err());
-        assert_eq!(std::fs::read_to_string(&cache).unwrap(), LOCAL);
         let c = load(&dir).unwrap();
-        assert_eq!(c.source, "cache");
-        assert_eq!(c.shared.len(), 2);
-        let old = serde_json::to_value(&c.shared[0]).unwrap();
+        assert_eq!(c.bundled.len(), 1);
+        assert_eq!(c.bundled[0].id, "openai");
+        let old = serde_json::to_value(&c.bundled[0]).unwrap();
         save_local(
             &dir,
             None,
@@ -378,8 +297,8 @@ mod tests {
         std::fs::write(&local, "broken").unwrap();
         assert!(load(&dir).is_err());
         std::fs::remove_file(local).unwrap();
-        std::fs::write(cache, "broken").unwrap();
-        assert_eq!(load(&dir).unwrap().source, "builtin");
+        assert_eq!(std::fs::read_to_string(cache).unwrap(), LOCAL);
+        assert_eq!(load(&dir).unwrap().bundled[0].id, "openai");
         assert!(!dir.join("my.json").exists());
         std::fs::remove_dir_all(dir).unwrap();
     }

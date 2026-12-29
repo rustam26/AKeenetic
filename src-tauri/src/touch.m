@@ -24,13 +24,9 @@ static BOOL authenticate(NSString *reason) {
     return accepted;
 }
 
-static BOOL isCatalog(const char *account) {
-    return strcmp(account, "rustam26/AKeenetic") == 0;
-}
-
 static NSMutableDictionary *query(const char *account) {
     return [@{(__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
-              (__bridge id)kSecAttrService: isCatalog(account) ? @"com.akeenetic.desktop.github" : @"com.akeenetic.desktop.router",
+              (__bridge id)kSecAttrService: @"com.akeenetic.desktop.router",
               (__bridge id)kSecAttrAccount: [NSString stringWithUTF8String:account]} mutableCopy];
 }
 
@@ -51,21 +47,21 @@ OSStatus ak_exists(const char *account) {
 
 OSStatus ak_save(const char *account, const char *password, bool english) {
     @autoreleasepool {
-        if (!isCatalog(account) && !authenticate(english ? @"Save the router password for AKeenetic" : @"Сохранить пароль роутера для входа в AKeenetic")) return errSecUserCanceled;
+        if (!authenticate(english ? @"Save the router password for AKeenetic" : @"Сохранить пароль роутера для входа в AKeenetic")) return errSecUserCanceled;
         NSMutableDictionary *q = query(account);
         NSData *data = [NSData dataWithBytes:password length:strlen(password)];
         NSDictionary *values = @{(__bridge id)kSecValueData: data};
         OSStatus status = SecItemUpdate((__bridge CFDictionaryRef)q, (__bridge CFDictionaryRef)values);
         if (status != errSecItemNotFound) return status;
         [q addEntriesFromDictionary:values];
-        q[(__bridge id)kSecAttrLabel] = isCatalog(account) ? @"AKeenetic GitHub catalogue" : @"AKeenetic";
+        q[(__bridge id)kSecAttrLabel] = @"AKeenetic";
         return SecItemAdd((__bridge CFDictionaryRef)q, NULL);
     }
 }
 
 OSStatus ak_read(const char *account, char **out, bool english) {
     @autoreleasepool {
-        if (!isCatalog(account) && !authenticate(english ? @"Sign in to your router with AKeenetic" : @"Войти в роутер через AKeenetic")) return errSecUserCanceled;
+        if (!authenticate(english ? @"Sign in to your router with AKeenetic" : @"Войти в роутер через AKeenetic")) return errSecUserCanceled;
         NSMutableDictionary *q = query(account);
         q[(__bridge id)kSecReturnData] = @YES;
         CFTypeRef value = NULL;

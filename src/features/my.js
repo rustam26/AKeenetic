@@ -1,4 +1,4 @@
-import { t, count, locale } from "../locale.js";
+import { t, count } from "../locale.js";
 // Функция «Мои правила»: свои адреса, подсети, домены и сети компаний через VPN.
 import { icons, note, esc } from "../icons.js";
 
@@ -50,11 +50,7 @@ const TEMPLATE = () => `
 
 <section class="panel" data-pane="service">
   <div data-r="catalog">
-    <div class="catalog-line">
-      <h3>${t("sharedServices")}</h3>
-      <button class="secondary" data-r="sync">${icons.refresh}${t("refreshServices")}</button>
-    </div>
-    <div class="hint" data-r="source"></div>
+    <h3>${t("builtInServices")}</h3>
     <div class="note" data-r="presetMsg" role="status"></div>
     <div class="org-list" data-r="presets"></div>
     <div class="catalog-line local-services">
@@ -65,16 +61,6 @@ const TEMPLATE = () => `
     <div class="row">
       <button class="secondary" data-r="openYaml">${t("openYaml")}</button>
       <button class="secondary" data-r="reloadYaml">${t("reloadYaml")}</button>
-      <button class="link" data-r="tokenSettings" aria-expanded="false">${t("tokenSettings")}</button>
-    </div>
-    <div data-r="tokenPanel" class="hidden">
-      <p class="hint">${t("tokenHelp")}</p>
-      <form class="inline-form" data-r="tokenForm" autocomplete="off">
-        <input data-r="token" type="password" autocomplete="off" aria-label="GitHub token" placeholder="github_pat_…" required>
-        <button data-r="saveToken">${t("saveToken")}</button>
-      </form>
-      <button class="link hidden" data-r="removeToken">${t("removeToken")}</button>
-      <div class="note" data-r="tokenMsg" role="status"></div>
     </div>
   </div>
   <div class="hidden" data-r="yamlEditor">
@@ -122,14 +108,12 @@ function mount(root, ctx, action) {
   };
 
   function showPane(name) {
-    r("token").value = "";
     for (const pane of root.querySelectorAll("[data-pane]")) pane.hidden = pane.dataset.pane !== name;
     for (const btn of root.querySelectorAll("[data-tab]")) btn.setAttribute("aria-pressed", String(btn.dataset.tab === name));
     if (name === "address") r("addText").focus();
     if (name === "company") r("findText").focus();
   }
   function editor(open) {
-    r("token").value = "";
     if (open) { checked = null; confirmId = null; renderList(); }
     r("editor").classList.toggle("hidden", !open);
     r("saved").classList.toggle("hidden", open);
@@ -243,31 +227,27 @@ function mount(root, ctx, action) {
       if (!items.length && presets) el.innerHTML = `<span class="hint">${t(empty)}</span>`;
       for (const b of el.querySelectorAll("[data-preset]")) b.onclick = () => addPreset(items[Number(b.dataset.preset)], b);
     };
-    list("presets", presets?.shared || [], "allOverridden");
+    list("presets", presets?.bundled || [], "allOverridden");
     list("localPresets", presets?.local || [], "noLocalServices");
-    r("source").textContent = !presets ? "" : presets.source === "cache"
-      ? t("cacheSource") + (presets.updated ? " · " + new Date(presets.updated).toLocaleString(locale()) : "")
-      : t("builtInSource");
   }
 
   let revision = 0;
-  async function loadPresets(button, sync = false, message = "") {
+  async function loadPresets(button, message = "") {
     const version = ++revision;
     try {
-      const fetchList = () => ctx.api(sync ? "services_refresh" : "my_presets");
+      const fetchList = () => ctx.api("my_presets");
       const result = await (button ? ctx.task(button, t("loading"), fetchList) : fetchList());
       if (disposed || revision !== version) return;
       presets = result;
-      note(r("presetMsg"), result.warning || message, result.warning ? "warn" : "ok");
+      note(r("presetMsg"), message, "ok");
     } catch (e) {
       if (disposed || revision !== version) return;
-      if (!sync) presets = null;
+      presets = null;
       note(r("presetMsg"), e.message, "err");
     }
     renderPresets();
   }
-  r("sync").onclick = () => loadPresets(r("sync"), true, t("catalogUpdated"));
-  r("reloadYaml").onclick = () => loadPresets(r("reloadYaml"), false, t("reloadSuccess"));
+  r("reloadYaml").onclick = () => loadPresets(r("reloadYaml"), t("reloadSuccess"));
 
   const example = `  - id: my-service
     name: { en: My service, ru: Мой сервис }
@@ -310,32 +290,9 @@ function mount(root, ctx, action) {
     try {
       await ctx.task(r("saveYaml"), t("saving"), () => ctx.api("services_edit", { yaml: r("yaml").value, previous }));
       yamlEditor(false);
-      await loadPresets(null, false, t("localSaved"));
+      await loadPresets(null, t("localSaved"));
     } catch (e) { note(r("yamlMsg"), e.message, "err"); }
   };
-
-  async function tokenAction(action, button) {
-    const body = { action };
-    if (action === "save") body.token = r("token").value.trim();
-    r("token").value = "";
-    note(r("tokenMsg"));
-    try {
-      const { saved } = await ctx.task(button, t("loading"), () => ctx.api("services_token", body));
-      r("removeToken").classList.toggle("hidden", !saved);
-      if (action !== "status") note(r("tokenMsg"), t(saved ? "tokenSaved" : "tokenRemoved"), "ok");
-    } catch (e) { note(r("tokenMsg"), e.message, "err"); }
-  }
-  r("tokenSettings").onclick = () => {
-    const closed = r("tokenPanel").classList.toggle("hidden");
-    r("tokenSettings").setAttribute("aria-expanded", String(!closed));
-    r("token").value = "";
-    if (!closed) {
-      r("tokenPanel").scrollIntoView({ block: "nearest" });
-      tokenAction("status", r("tokenSettings"));
-    }
-  };
-  r("tokenForm").onsubmit = e => { e.preventDefault(); tokenAction("save", r("saveToken")); };
-  r("removeToken").onclick = () => tokenAction("remove", r("removeToken"));
 
   async function addPreset(p, btn) {
     note(r("presetMsg"));

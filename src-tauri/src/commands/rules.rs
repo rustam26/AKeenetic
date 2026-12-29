@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 fn labels() -> Vec<my::Preset> {
     // A broken catalogue must never prevent access to already applied rules.
     match crate::catalog::load(&crate::catalog::dir()) {
-        Ok(c) => c.shared.into_iter().chain(c.local).collect(),
+        Ok(c) => c.bundled.into_iter().chain(c.local).collect(),
         Err(_) => Vec::new(),
     }
 }
