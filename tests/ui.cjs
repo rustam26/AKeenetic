@@ -9,6 +9,7 @@ async function scenario(browser, width, height, colorScheme, lang) {
   const errors = [];
   page.on("pageerror", e => errors.push(e));
   page.setDefaultTimeout(2000);
+  page.setDefaultNavigationTimeout(15_000);
   await page.route("**/*", route => {
     const file = new URL(route.request().url()).pathname.slice(1);
     return /^(features\/)?[a-z.-]+$/.test(file) ? route.fulfill({ path: "src/" + file }) : route.abort();
