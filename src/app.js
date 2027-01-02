@@ -148,7 +148,7 @@ function renderRouterCard() {
       <div class="meta"><span class="dot"></span>KeeneticOS ${esc(v.title || v.release)}</div>
       <div class="meta">${esc(session.host || "192.168.1.1")}</div>
     </div>
-    <button type="button" class="card-refresh" id="refresh" title="${t('refreshRouterData')}" aria-label="${t('refreshRouterData')}">${icons.refresh}</button>`;
+    <button type="button" class="card-refresh" id="refresh" title="${t('refreshRouterData')} (⌘R)" aria-label="${t('refreshRouterData')}" aria-keyshortcuts="Meta+R">${icons.refresh}</button>`;
   $("refresh").disabled = busy;
   $("refresh").onclick = refresh;
 }
@@ -161,7 +161,7 @@ async function refresh() {
   try {
     await task(null, null, async () => {
       await connect(); // карточка перерисуется — крутилка пропадёт вместе со старой кнопкой
-      if (active) open(active.feature);
+      if (active) open(active.feature, active.cleanup?.draft?.());
     });
   } catch (e) {
     note($("cardMsg"), e.message, "err");
@@ -233,6 +233,7 @@ const ctx = {
     $("sidebar").classList.toggle("busy", value);
     for (const b of $("nav").querySelectorAll(".nav[data-id]:not(.active)")) b.disabled = value;
     $("logout").disabled = value;
+    $("refreshInterface").disabled = value;
     for (const button of $("sidebar").querySelectorAll("[data-lang]")) button.disabled = value;
     if ($("refresh")) $("refresh").disabled = value;
   },
@@ -247,6 +248,7 @@ function renderLanguage() {
   for (const el of document.querySelectorAll("[data-lang]")) {
     el.setAttribute("aria-pressed", String(el.dataset.lang === language()));
   }
+  $("refreshInterface").innerHTML = `${icons.refresh}${t("refreshInterface")}`;
   $("openBackups").innerHTML = `${icons.folder}${t("backups")}`;
   $("openHelp").innerHTML = `${icons.help}${t("help")}`;
   $("logout").innerHTML = `${icons.logout}${t("signOut")}`;
@@ -270,6 +272,8 @@ for (const button of document.querySelectorAll("[data-lang]")) {
     }
   };
 }
+
+$("refreshInterface").onclick = refresh;
 
 $("openBackups").onclick = async () => {
   note($("cardMsg"));
@@ -306,7 +310,13 @@ function showHelp(show) {
 $("openHelp").onclick = () => showHelp(true);
 $("helpClose").onclick = () => showHelp(false);
 $("help").onclick = e => { if (e.target === $("help")) showHelp(false); };
-document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("help").classList.contains("hidden")) showHelp(false); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && !$("help").classList.contains("hidden")) showHelp(false);
+  if (e.metaKey && e.code === "KeyR" && !e.altKey && !e.ctrlKey && !e.shiftKey) {
+    e.preventDefault();
+    if (!e.repeat && active && !$("app").inert && !taskDepth) $("refresh").click();
+  }
+});
 
 // ---------- старт ----------
 

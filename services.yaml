@@ -14,3 +14,38 @@ services:
       - oaistatsig.com
       - cdn.openaimerge.com
       - challenges.cloudflare.com
+  - id: t3-code
+    name:
+      en: T3 Code and T3 Connect
+      ru: T3 Code и T3 Connect
+    description:
+      en: Sign-in, T3 Chat linking and remote access. Other Cloudflare tunnels using these IPs will also use the VPN.
+      ru: Вход, привязка T3 Chat и удалённый доступ. Другие туннели Cloudflare на этих IP тоже пойдут через VPN.
+    domains:
+      - t3.codes
+      - t3.chat
+      - challenges.cloudflare.com
+      - region1.v2.argotunnel.com
+      - region2.v2.argotunnel.com
+    # Global tunnel endpoints from https://developers.cloudflare.com/tunnel/configuration/
+    subnets:
+      - 198.41.192.7/32
+      - 198.41.192.27/32
+      - 198.41.192.37/32
+      - 198.41.192.47/32
+      - 198.41.192.57/32
+      - 198.41.192.67/32
+      - 198.41.192.77/32
+      - 198.41.192.107/32
+      - 198.41.192.167/32
+      - 198.41.192.227/32
+      - 198.41.200.13/32
+      - 198.41.200.23/32
+      - 198.41.200.33/32
+      - 198.41.200.43/32
+      - 198.41.200.53/32
+      - 198.41.200.63/32
+      - 198.41.200.73/32
+      - 198.41.200.113/32
+      - 198.41.200.193/32
+      - 198.41.200.233/32

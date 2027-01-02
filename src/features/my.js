@@ -60,7 +60,7 @@ const TEMPLATE = () => `
     <div class="org-list" data-r="localPresets"></div>
     <div class="row">
       <button class="secondary" data-r="openYaml">${t("openYaml")}</button>
-      <button class="secondary" data-r="reloadYaml">${t("reloadYaml")}</button>
+      <button class="secondary" data-r="reloadYaml">${icons.refresh}${t("reloadYaml")}</button>
     </div>
   </div>
   <div class="hidden" data-r="yamlEditor">
@@ -92,6 +92,7 @@ function mount(root, ctx, action) {
   root.innerHTML = TEMPLATE();
   const r = name => root.querySelector(`[data-r="${name}"]`);
   let disposed = false, store = { items: [] }, orgs = [], pending = null, presets = null;
+  let revision = 0, refreshTimer, catalogSnapshot;
   let confirmId = null, deletingId = null; // удаление: какая строка ждёт подтверждения и какая удаляется
   let checked = null;
 
@@ -111,6 +112,7 @@ function mount(root, ctx, action) {
     for (const pane of root.querySelectorAll("[data-pane]")) pane.hidden = pane.dataset.pane !== name;
     for (const btn of root.querySelectorAll("[data-tab]")) btn.setAttribute("aria-pressed", String(btn.dataset.tab === name));
     if (name === "address") r("addText").focus();
+    if (name === "service") loadPresets();
     if (name === "company") r("findText").focus();
   }
   function editor(open) {
@@ -231,23 +233,33 @@ function mount(root, ctx, action) {
     list("localPresets", presets?.local || [], "noLocalServices");
   }
 
-  let revision = 0;
   async function loadPresets(button, message = "") {
     const version = ++revision;
     try {
       const fetchList = () => ctx.api("my_presets");
       const result = await (button ? ctx.task(button, t("loading"), fetchList) : fetchList());
       if (disposed || revision !== version) return;
+      const snapshot = JSON.stringify(result);
+      if (!button && !message && snapshot === catalogSnapshot) return;
+      catalogSnapshot = snapshot;
       presets = result;
       note(r("presetMsg"), message, "ok");
     } catch (e) {
       if (disposed || revision !== version) return;
+      catalogSnapshot = null;
       presets = null;
       note(r("presetMsg"), e.message, "err");
     }
     renderPresets();
   }
   r("reloadYaml").onclick = () => loadPresets(r("reloadYaml"), t("reloadSuccess"));
+
+  async function refreshCatalog() {
+    if (!document.hidden && r("catalog").getClientRects().length && !r("reloadYaml").disabled) {
+      await loadPresets();
+    }
+    if (!disposed) refreshTimer = setTimeout(refreshCatalog, 2000);
+  }
 
   const example = `  - id: my-service
     name: { en: My service, ru: Мой сервис }
@@ -374,13 +386,13 @@ function mount(root, ctx, action) {
   }
 
   load();
-  loadPresets();
+  refreshTimer = setTimeout(refreshCatalog, 2000);
   if (action?.yaml !== undefined) {
     previous = action.previous;
     r("yaml").value = action.yaml;
     yamlEditor(true);
   }
-  const cleanup = () => { disposed = true; };
+  const cleanup = () => { disposed = true; clearTimeout(refreshTimer); };
   cleanup.draft = () => ({
     tab: !r("editor").classList.contains("hidden") && root.querySelector('[data-tab][aria-pressed=true]')?.dataset.tab,
     yaml: r("yamlEditor").classList.contains("hidden") ? undefined : r("yaml").value, previous,

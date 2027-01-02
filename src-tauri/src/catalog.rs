@@ -227,6 +227,29 @@ mod tests {
     const LOCAL: &str = "services:\n  - id: openai\n    name: {en: Custom, ru: Свой}\n    domains: [EXAMPLE.org]\n  - id: other\n    name: Example\n    subnets: [192.0.2.0/24]\n";
 
     #[test]
+    fn t3_code_includes_service_domains_and_individual_tunnel_hosts() {
+        let service = builtin()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.id == "t3-code")
+            .unwrap();
+        assert_eq!(
+            service.domains,
+            [
+                "challenges.cloudflare.com",
+                "region1.v2.argotunnel.com",
+                "region2.v2.argotunnel.com",
+                "t3.chat",
+                "t3.codes",
+            ]
+        );
+        assert_eq!(service.subnets.len(), 20);
+        assert!(service.subnets.iter().all(|net| net.ends_with("/32")));
+        assert!(service.subnets.contains(&"198.41.192.167/32".into()));
+        assert!(service.subnets.contains(&"198.41.200.13/32".into()));
+    }
+
+    #[test]
     fn service_labels_use_matching_local_definition() {
         let c = merge(builtin().unwrap(), parse(LOCAL).unwrap());
         let rule = crate::my::Item {
@@ -244,7 +267,8 @@ mod tests {
     #[test]
     fn local_overrides_bundled_without_combining_addresses() {
         let c = merge(builtin().unwrap(), parse(LOCAL).unwrap());
-        assert!(c.bundled.is_empty());
+        assert_eq!(c.bundled.len(), 1);
+        assert_eq!(c.bundled[0].id, "t3-code");
         assert_eq!(c.local.len(), 2);
         assert_eq!(c.local[0].title, "Свой");
         assert_eq!(c.local[0].domains, ["example.org"]);
@@ -278,7 +302,7 @@ mod tests {
         std::fs::write(&cache, LOCAL).unwrap();
         let local = dir.join(LOCAL_FILE);
         let c = load(&dir).unwrap();
-        assert_eq!(c.bundled.len(), 1);
+        assert_eq!(c.bundled.len(), 2);
         assert_eq!(c.bundled[0].id, "openai");
         let old = serde_json::to_value(&c.bundled[0]).unwrap();
         save_local(

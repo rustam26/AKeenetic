@@ -51,6 +51,8 @@ Screenshots use simulated data.
 3. Sign in with the router administrator account. Prefer **HTTPS** with a trusted certificate matching the router hostname. A bare address uses HTTP. **HTTP exposes router configuration and VPN keys to network observers.** The app does not downgrade HTTPS or follow redirects.
 4. Choose your VPN in **Overview**. Use **RU / EN** at sign-in or in the sidebar to change languages without signing out. The first launch follows the system language for Russian and defaults to English otherwise. The app remembers your choice.
 
+Click **Refresh Interface** at the bottom of the sidebar, press **⌘R** or click the refresh icon next to the router model to reload router data and refresh the current section. You stay signed in and keep your drafts. Preview any pending changes again before applying them.
+
 ## Before changing routes
 
 Export a known good configuration first. Open **Routing → Configure Groups**, review the selection and choose **Preview Changes**. Check the deletions before choosing **Update**. Manual entries outside the selection can be removed. Adding or removing an entry in **My Rules** changes the router immediately.
@@ -59,7 +61,9 @@ If iplist returns a mixture of valid and invalid domains, review the skipped ent
 
 ## Local services
 
-The service catalogue works offline. [services.yaml](services.yaml) ships with the app and includes ChatGPT and Codex. Your custom services stay on this Mac in a separate YAML file (up to 512 KiB).
+The offline [service catalogue](services.yaml) includes two rules, **ChatGPT and Codex** and **T3 Code and T3 Connect**. Your custom services stay on this Mac in a separate YAML file (up to 512 KiB).
+
+The T3 rule covers five domains and 20 individual IPv4 addresses for the [global Cloudflare Tunnel endpoints](https://developers.cloudflare.com/tunnel/configuration/). Other tunnels using those addresses also go through the VPN. [T3 Connect](https://t3.codes/docs/t3-connect-troubleshooting) needs outbound TCP and UDP access on port 7844.
 
 Go to **My Rules → Add Rule → Services**. **Create** opens the local YAML editor with a sample entry. Replace the example addresses and choose **Validate and Save**. This updates only the catalogue on this Mac. Review the addresses, select the VPN and choose **Add** to apply a rule. The saved rule keeps its original addresses even if the catalogue changes later.
 
@@ -74,7 +78,7 @@ services:
 ```
 
 - Use a unique `id` of 1–64 ASCII letters, digits, hyphens or underscores. A local entry with the same ID replaces the entire built-in entry. Use plain text or an `en` and `ru` pair for `name` and optional `description`. Include at least one domain, IPv4 address or canonical IPv4 subnet. The default route is not accepted.
-- **Open YAML** edits `~/Library/Application Support/AKeenetic/services.local.yaml`. **Reload file** picks up external edits. Set `services: []` to clear local entries. Invalid edits are rejected before saving.
+- **Open YAML** edits `~/Library/Application Support/AKeenetic/services.local.yaml`. While the **Services** list is visible, the app checks this file every two seconds. Choose **Reload file** to see changes immediately. Editing or removing a service in YAML leaves router settings unchanged. Set `services: []` to clear local entries. Invalid edits are rejected before saving.
 
 
 ## Privacy and backups

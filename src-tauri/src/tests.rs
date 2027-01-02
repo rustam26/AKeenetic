@@ -275,13 +275,13 @@ fn english_downloads_report_errors_in_english() {
 }
 
 #[test]
-fn built_in_catalog_contains_only_openai_and_keeps_retired_rules() {
+fn built_in_catalog_contains_openai_and_t3_code_and_keeps_retired_rules() {
     let ids: Vec<_> = catalog::builtin()
         .unwrap()
         .into_iter()
         .map(|p| p.id)
         .collect();
-    assert_eq!(ids, ["openai"]);
+    assert_eq!(ids, ["openai", "t3-code"]);
     let saved = my::Item {
         preset: Some("alif".into()),
         label: "Saved rule".into(),

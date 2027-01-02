@@ -20,23 +20,29 @@ async function scenario(browser, width, height, colorScheme, lang) {
       lists: 3, peers: 1, endpoint: "vpn.example:1234", policyOk: true, isp: "ISP"
     }));
     let saved = false, cancel = true, localYaml = null;
+    window.reloads = 0;
     window.__TAURI__ = { core: { invoke: async (cmd, { body }) => {
       if (body.lang !== document.documentElement.lang) throw Error("Language mismatch");
       const en = body.lang === "en";
       if (cmd === "touch_info") return { available: body.user === "admin", saved };
       if (cmd === "touch_forget") { saved = false; return {}; }
       if (cmd === "connect" || cmd === "reload") {
+        if (cmd === "reload") window.reloads++;
         if (body.save && body.password === "fixture") saved = true;
         if (body.touch && ("password" in body || !saved)) throw Error("Invalid biometric request");
         if (body.touch && cancel) { cancel = false; throw Error(en ? "Cancelled" : "Отменено"); }
-        return { interfaces, version: { model: "Keenetic Giga", title: "5.2", awg2: true, tested: innerWidth === 960 } };
+        return { interfaces, version: { model: "Keenetic Giga", title: window.reloads ? "5.3" : "5.2", awg2: true, tested: innerWidth === 960 } };
       }
       if (cmd === "routing_state") return { interfaces };
       if (cmd === "my_list") return { items: [] };
       if (cmd === "status") return { status: { handshake: body.interface === "Wireguard1" ? null : 12, rx: 4096, tx: 1024 } };
+      if (cmd === "my_presets" && window.yamlError) throw Error("Invalid external YAML");
       if (cmd === "my_presets") return {
-        bundled: [{ id: "openai", title: en ? "ChatGPT and Codex" : "ChatGPT и Codex", description: "", domains: ["chatgpt.com"], subnets: [] }],
-        local: localYaml ? [{ id: "custom", title: "Custom", description: "", domains: ["custom.example"], subnets: [] }] : [],
+        bundled: [
+          { id: "openai", title: en ? "ChatGPT and Codex" : "ChatGPT и Codex", description: "", domains: ["chatgpt.com"], subnets: [] },
+          { id: "t3-code", title: en ? "T3 Code and T3 Connect" : "T3 Code и T3 Connect", description: "", domains: ["t3.codes"], subnets: ["198.41.192.167/32"] },
+        ],
+        local: window.externalServices ?? (localYaml ? [{ id: "custom", title: "Custom", description: "", domains: ["custom.example"], subnets: [] }] : []),
       };
       if (cmd === "services_edit") {
         if (body.yaml === "invalid") throw Error("YAML error");
@@ -99,6 +105,13 @@ async function scenario(browser, width, height, colorScheme, lang) {
   await page.fill("#host","192.168.1.1");
   await click("#loginBtn");
   assert.equal(await page.locator("h1:visible").innerText(), en ? "Overview" : "Обзор");
+  const refreshInterface = page.locator(".side-links").getByRole("button", {
+    name: en ? "Refresh Interface" : "Обновить интерфейс", exact: true
+  });
+  await refreshInterface.waitFor();
+  const refreshRect = await refreshInterface.boundingBox();
+  assert.ok(refreshRect.y >= height / 2 && refreshRect.y + refreshRect.height <= height);
+  assert.ok(await page.locator("#sidebar").evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth));
   const card = await page.locator("#routerCard").innerText();
   assert.match(card, /Keenetic Giga\s+KeeneticOS 5\.2\s+192\.168\.1\.1/);
   assert.doesNotMatch(card, /Проверено|Не проверялась/i);
@@ -115,16 +128,43 @@ async function scenario(browser, width, height, colorScheme, lang) {
   assert.equal(await field("iface").inputValue(), "Wireguard1");
   await click('[data-tab="service"]');
   await page.getByText(en ? "ChatGPT and Codex" : "ChatGPT и Codex", {exact:true}).waitFor();
+  const t3 = field("presets").locator(".org-row").filter({ hasText: en ? "T3 Code and T3 Connect" : "T3 Code и T3 Connect" });
+  await t3.locator("summary").click();
+  await t3.getByText("t3.codes, 198.41.192.167/32", { exact: true }).waitFor();
   assert.doesNotMatch(await page.locator("#feature").innerText(), /Alif|Алиф/i);
   assert.doesNotMatch(await page.locator('[data-pane="service"]').innerText(),/GitHub|токен|token/i);
-  await field("reloadYaml").click();
+  await page.getByRole("button", { name: en ? "Reload file" : "Перечитать файл", exact: true }).click();
+  await field("presetMsg").getByText(en ? "File reloaded." : "Файл перечитан.").waitFor();
+  assert.equal(await page.evaluate(() => window.reloads), 0);
   assert.ok(await field("presets").isVisible());
+  if (!en && width === 960) {
+    const service = { id: "external", title: "External", description: "", domains: ["first.example"], subnets: [] };
+    const local = field("localPresets");
+    await page.evaluate(item => window.externalServices = [item], service);
+    await local.getByText("External", { exact: true }).waitFor({ timeout: 5000 });
+    await local.locator("summary").click();
+    await local.getByText("first.example").waitFor();
+    await page.evaluate(() => window.externalServices[0].domains = ["second.example"]);
+    await local.getByText("second.example").waitFor({ state: "attached", timeout: 5000 });
+    await page.evaluate(() => window.yamlError = true);
+    await field("presetMsg").getByText("Invalid external YAML").waitFor({ timeout: 5000 });
+    await page.evaluate(() => window.yamlError = false);
+    await local.getByText("External", { exact: true }).waitFor({ timeout: 5000 });
+    await page.evaluate(() => delete window.externalServices);
+    await local.getByText("External", { exact: true }).waitFor({ state: "detached", timeout: 5000 });
+    assert.equal(await field("presetMsg").innerText(), "");
+  }
   await field("createService").click();
   assert.equal(await page.locator(".main").evaluate(el => el.scrollTop),0);
   assert.ok((await field("saveYaml").boundingBox()).y + 35 <= height);
   await click(`#app [data-lang=${other}]`);
   await click(`#app [data-lang=${lang}]`);
   assert.match(await field("yaml").inputValue(), /services:\s+- id: my-service/);
+  await field("yaml").fill("services: []\n# draft");
+  await page.keyboard.press("Meta+r");
+  await page.locator("#routerCard").getByText("KeeneticOS 5.3").waitFor();
+  assert.equal(await field("yaml").inputValue(), "services: []\n# draft");
+  assert.equal(await field("iface").inputValue(), "Wireguard1");
   await field("cancelYaml").click();
   await field("openYaml").click();
   await field("yaml").fill("invalid");
@@ -222,6 +262,9 @@ async function scenario(browser, width, height, colorScheme, lang) {
     await field("apply").click();
     if (action !== "error") {
       await field("go").waitFor();
+      assert.ok(await refreshInterface.isDisabled());
+      await page.keyboard.press("Meta+r");
+      assert.equal(await page.evaluate(() => window.reloads), 1);
       assert.equal(await field("bar").evaluate(el => el.style.width), "50%");
       for (const name of ["go", "keep", "drop", "pauseHint"]) await visible(name);
       await field(action).click();
@@ -244,9 +287,18 @@ async function scenario(browser, width, height, colorScheme, lang) {
   await visible("planBtn");
   await click('[data-r="planBtn"]');
   await visible("apply");
+  await page.keyboard.press("Meta+r");
+  await field("planBtn").waitFor();
+  assert.equal(await field("conf").inputValue(), "vpn://test");
+  assert.ok(!await field("apply").isVisible());
+  await field("planBtn").click();
   await click('[data-r="apply"]');
   await page.getByText(en ? "Connection active" : "Подключение работает", { exact: true }).waitFor();
   assert.equal(await page.locator(".main").evaluate(n => n.scrollWidth <= n.clientWidth), true);
+  const beforeRefresh = await page.evaluate(() => window.reloads);
+  await refreshInterface.click();
+  assert.equal(await page.evaluate(() => window.reloads), beforeRefresh + 1);
+  assert.equal(await field("iface").inputValue(), "Wireguard1");
   await click("#logout");
   await page.locator("#loginBtn").waitFor();
   await page.fill("#pass", "fixture");
